@@ -1,0 +1,12 @@
+.git
+.gitignore
+.env
+.env.*
+coverage.out
+*.out
+vendor/
+tmp/
+Dockerfile
+docker-compose*.yml
+.idea/
+.vscode/
