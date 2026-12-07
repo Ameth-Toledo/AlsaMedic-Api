@@ -71,6 +71,8 @@ var extraQueries = map[string][]any{
 
 // tags da nombre y descripción en español a cada grupo de rutas.
 var tags = []struct{ Key, Name, Description string }{
+	{"notifications", "Notificaciones", "Avisos del sistema (stock bajo o agotado). Se reciben en vivo por websocket y quedan guardados."},
+	{"ws", "Tiempo real", "Ticket de un solo uso para abrir el websocket GET /ws?ticket=…"},
 	{"auth", "Autenticación", "Inicio y cierre de sesión, y alta de usuarios."},
 	{"peoples", "Personas", "Datos personales ligados a los usuarios."},
 	{"clients", "Clientes", "Catálogo de clientes."},
@@ -117,7 +119,10 @@ var nouns = map[string]string{
 
 // summaries cubre los controladores cuyo nombre no se traduce con verbo + sustantivo.
 var summaries = map[string]string{
-	"Login": "Iniciar sesión", "Logout": "Cerrar sesión", "Me": "Obtener el usuario de la sesión",
+	"ListNotifications": "Listar notificaciones (?unread=true&limit=N)", "MarkNotificationRead": "Marcar una notificación como leída",
+	"MarkAllNotificationsRead": "Marcar todas como leídas", "IssueTicket": "Pedir un ticket para el websocket (válido 30 s, un solo uso)",
+	"WebSocket": "Abrir el websocket de notificaciones (requiere ?ticket=)",
+	"Login":     "Iniciar sesión", "Logout": "Cerrar sesión", "Me": "Obtener el usuario de la sesión",
 	"Register":   "Registrar un usuario",
 	"ListPeople": "Listar personas", "GetSupplierLedger": "Obtener el libro del proveedor",
 	"ConvertQuotation": "Convertir una cotización aceptada en venta",
