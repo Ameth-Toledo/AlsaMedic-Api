@@ -102,7 +102,7 @@ infrastructure -> application -> domain
 
 ## Persistencia
 
-- `schema.sql` es la referencia del esquema.
+- Las migraciones viven en `src/core/database/migrations/` y la API las aplica al arrancar; para cambiar el esquema se crea la siguiente (`0002_*.sql`), nunca se edita una ya aplicada.
 - PostgreSQL/Supabase es la fuente de verdad.
 - Consultas SQL explícitas con `pgx`.
 - Siempre pasar `context.Context` a la capa de persistencia.
@@ -167,7 +167,7 @@ go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.13 run
 9. Crear `infrastructure/routes/<Feature>Routes.go`.
 10. Crear `infrastructure/Dependencies.go` para el wiring.
 11. Registrar la feature en `main.go`.
-12. Actualizar `schema.sql` y `.env.example` si aplica.
+12. Agregar una migración nueva en `src/core/database/migrations/` y actualizar `.env.example` si aplica.
 13. Ejecutar las verificaciones de calidad.
 
 ## Evitar
