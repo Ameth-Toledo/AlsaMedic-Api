@@ -17,6 +17,7 @@ type Claims struct {
 type JWTManager struct {
 	secret     []byte
 	expiration time.Duration
+	cookie     CookieSettings
 }
 
 func NewJWTManager(secret string, expiration time.Duration) *JWTManager {

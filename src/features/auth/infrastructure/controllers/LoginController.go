@@ -3,6 +3,7 @@ package controllers
 import (
 	"net/http"
 
+	"AlsaMedic-Api/src/core/security"
 	"AlsaMedic-Api/src/features/auth/application/dtos/request"
 	"AlsaMedic-Api/src/features/auth/application/use-cases"
 
@@ -11,10 +12,11 @@ import (
 
 type LoginController struct {
 	useCase *usecases.LoginUseCase
+	jwt     *security.JWTManager
 }
 
-func NewLoginController(useCase *usecases.LoginUseCase) *LoginController {
-	return &LoginController{useCase: useCase}
+func NewLoginController(useCase *usecases.LoginUseCase, jwt *security.JWTManager) *LoginController {
+	return &LoginController{useCase: useCase, jwt: jwt}
 }
 
 func (c *LoginController) Handle(ctx *gin.Context) {
@@ -30,5 +32,7 @@ func (c *LoginController) Handle(ctx *gin.Context) {
 		return
 	}
 
+	// La cookie HttpOnly es la vía segura; el token en el cuerpo se conserva mientras el frontend migra.
+	c.jwt.SetSessionCookie(ctx, result.Token, result.ExpiresAt)
 	ctx.JSON(http.StatusOK, result)
 }
