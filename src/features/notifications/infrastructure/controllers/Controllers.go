@@ -157,7 +157,7 @@ func (c *WebSocketController) Handle(ctx *gin.Context) {
 	if err != nil {
 		return // Accept ya respondió (por ejemplo 403 por Origin no permitido).
 	}
-	defer conn.CloseNow()
+	defer func() { _ = conn.CloseNow() }() // el cierre es de mejor esfuerzo: la conexión ya terminó o falló.
 
 	// CloseRead atiende los mensajes de control y cancela el contexto al cerrarse la conexión.
 	connCtx := conn.CloseRead(ctx.Request.Context())
@@ -174,7 +174,7 @@ func (c *WebSocketController) Handle(ctx *gin.Context) {
 			return
 		case message, open := <-client.Send:
 			if !open {
-				conn.Close(websocket.StatusTryAgainLater, "reconectar")
+				_ = conn.Close(websocket.StatusTryAgainLater, "reconectar")
 				return
 			}
 			writeCtx, cancel := withTimeout(connCtx, 5*time.Second)
