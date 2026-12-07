@@ -16,6 +16,9 @@ type Config struct {
 	JWTSecret          string
 	JWTExpiration      time.Duration
 	CORSAllowedOrigins []string
+	CookieSecure       bool
+	CookieSameSite     string
+	CookieDomain       string
 }
 
 func Load() (*Config, error) {
@@ -67,6 +70,9 @@ func Load() (*Config, error) {
 		JWTSecret:          jwtSecret,
 		JWTExpiration:      jwtExpiration,
 		CORSAllowedOrigins: corsAllowedOrigins,
+		CookieSecure:       strings.EqualFold(os.Getenv("AUTH_COOKIE_SECURE"), "true"),
+		CookieSameSite:     os.Getenv("AUTH_COOKIE_SAMESITE"),
+		CookieDomain:       strings.TrimSpace(os.Getenv("AUTH_COOKIE_DOMAIN")),
 	}, nil
 }
 

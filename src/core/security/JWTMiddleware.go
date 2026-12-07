@@ -11,14 +11,30 @@ const claimsContextKey = "auth.claims"
 
 func JWTMiddleware(manager *JWTManager) gin.HandlerFunc {
 	return func(ctx *gin.Context) {
-		header := ctx.GetHeader("Authorization")
-		parts := strings.SplitN(header, " ", 2)
-		if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") || strings.TrimSpace(parts[1]) == "" {
+		token := ""
+		parts := strings.SplitN(ctx.GetHeader("Authorization"), " ", 2)
+		if len(parts) == 2 && strings.EqualFold(parts[0], "Bearer") {
+			token = strings.TrimSpace(parts[1])
+		}
+
+		// Sin Bearer se usa la cookie HttpOnly; entonces las peticiones que modifican datos
+		// deben venir de un origen permitido, porque el navegador adjunta la cookie solo.
+		if token == "" {
+			if cookie, err := ctx.Cookie(SessionCookieName); err == nil {
+				token = strings.TrimSpace(cookie)
+				if token != "" && !manager.originAllowed(ctx) {
+					ctx.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "origen no permitido"})
+					return
+				}
+			}
+		}
+
+		if token == "" {
 			ctx.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "token de autenticación requerido"})
 			return
 		}
 
-		claims, err := manager.Parse(strings.TrimSpace(parts[1]))
+		claims, err := manager.Parse(token)
 		if err != nil {
 			ctx.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "token inválido o expirado"})
 			return

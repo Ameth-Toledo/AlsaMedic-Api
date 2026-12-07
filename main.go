@@ -55,8 +55,26 @@ func main() {
 	router.Use(middleware.CORS(cfg.CORSAllowedOrigins))
 	api := router.Group("/api/v1")
 	jwtManager := security.NewJWTManager(cfg.JWTSecret, cfg.JWTExpiration)
-	authinfrastructure.RegisterAuthDependencies(api, pool, jwtManager)
-	peopleinfrastructure.RegisterPeopleDependencies(api, pool)
+	sameSite := security.ParseSameSite(cfg.CookieSameSite)
+	if sameSite == http.SameSiteNoneMode && !cfg.CookieSecure {
+		log.Fatalf("config: AUTH_COOKIE_SAMESITE=none exige AUTH_COOKIE_SECURE=true")
+	}
+	jwtManager.SetCookieSettings(security.CookieSettings{
+		Secure:         cfg.CookieSecure,
+		SameSite:       sameSite,
+		Domain:         cfg.CookieDomain,
+		AllowedOrigins: cfg.CORSAllowedOrigins,
+	})
+	jwtMiddleware := security.JWTMiddleware(jwtManager)
+	usersEmpty := func(ctx context.Context) (bool, error) {
+		var empty bool
+		err := pool.QueryRow(ctx, `SELECT NOT EXISTS (SELECT 1 FROM users)`).Scan(&empty)
+
+		return empty, err
+	}
+	bootstrapGuard := security.BootstrapGuard(jwtMiddleware, usersEmpty)
+	authinfrastructure.RegisterAuthDependencies(api, pool, jwtManager, bootstrapGuard)
+	peopleinfrastructure.RegisterPeopleDependencies(api, pool, jwtMiddleware, bootstrapGuard)
 	clientinfrastructure.RegisterClientDependencies(api, pool, security.JWTMiddleware(jwtManager))
 	projectinfrastructure.RegisterProjectDependencies(api, pool, security.JWTMiddleware(jwtManager))
 	inventoryinfrastructure.RegisterInventoryDependencies(api, pool, security.JWTMiddleware(jwtManager))

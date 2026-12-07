@@ -10,7 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func RegisterPeopleDependencies(router *gin.RouterGroup, pool *pgxpool.Pool) {
+func RegisterPeopleDependencies(router *gin.RouterGroup, pool *pgxpool.Pool, jwtMiddleware gin.HandlerFunc, createGuard gin.HandlerFunc) {
 	peopleRepository := adapters.NewPostgreSQL(pool)
 	createPeopleUseCase := usecases.NewCreatePeopleUseCase(peopleRepository)
 	updatePeopleUseCase := usecases.NewUpdatePeopleUseCase(peopleRepository)
@@ -31,5 +31,7 @@ func RegisterPeopleDependencies(router *gin.RouterGroup, pool *pgxpool.Pool) {
 		getPeopleByIDController,
 		updatePeopleController,
 		deletePeopleController,
+		jwtMiddleware,
+		createGuard,
 	)
 }

@@ -13,11 +13,14 @@ func RegisterPeopleRoutes(
 	getPeopleByIDController *controllers.GetPeopleByIDController,
 	updatePeopleController *controllers.UpdatePeopleController,
 	deletePeopleController *controllers.DeletePeopleController,
+	jwtMiddleware gin.HandlerFunc,
+	createGuard gin.HandlerFunc,
 ) {
 	peoples := router.Group("/peoples")
-	peoples.POST("", createPeopleController.Handle)
-	peoples.GET("", listPeopleController.Handle)
-	peoples.GET("/:id", getPeopleByIDController.Handle)
-	peoples.PUT("/:id", updatePeopleController.Handle)
-	peoples.DELETE("/:id", deletePeopleController.Handle)
+	// Crear personas solo se abre sin sesión para dar de alta al primer administrador.
+	peoples.POST("", createGuard, createPeopleController.Handle)
+	peoples.GET("", jwtMiddleware, listPeopleController.Handle)
+	peoples.GET("/:id", jwtMiddleware, getPeopleByIDController.Handle)
+	peoples.PUT("/:id", jwtMiddleware, updatePeopleController.Handle)
+	peoples.DELETE("/:id", jwtMiddleware, deletePeopleController.Handle)
 }
