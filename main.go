@@ -12,6 +12,7 @@ import (
 
 	"AlsaMedic-Api/src/core/config"
 	"AlsaMedic-Api/src/core/database"
+	"AlsaMedic-Api/src/core/docs"
 	"AlsaMedic-Api/src/core/middleware"
 	"AlsaMedic-Api/src/core/security"
 	authinfrastructure "AlsaMedic-Api/src/features/auth/infrastructure"
@@ -89,6 +90,14 @@ func main() {
 	reportsinfrastructure.RegisterReportsDependencies(api, pool, security.JWTMiddleware(jwtManager))
 	dashboardinfrastructure.RegisterDashboardDependencies(api, pool, security.JWTMiddleware(jwtManager))
 	supplierinfrastructure.RegisterSupplierDependencies(api, pool, security.JWTMiddleware(jwtManager))
+
+	if cfg.DocsEnabled {
+		docs.Register(router, docs.Options{
+			Title:       "Alsa Medic API",
+			Version:     "1.0.0",
+			Description: "API de Alsa Medic. Inicia sesión con POST /auth/login, copia el `token` y pégalo en **Authorize** para probar las rutas protegidas.",
+		})
+	}
 
 	server := &http.Server{
 		Addr:    ":" + cfg.Port,
