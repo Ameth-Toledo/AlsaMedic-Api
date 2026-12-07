@@ -69,7 +69,7 @@ func main() {
 	})
 	jwtMiddleware := security.JWTMiddleware(jwtManager)
 	// Primero: instala el reparto en vivo para las rutas que se registren después.
-	notificationinfrastructure.RegisterNotificationDependencies(api, pool, jwtMiddleware, cfg.CORSAllowedOrigins)
+	notificationinfrastructure.RegisterNotificationDependencies(ctx, api, pool, jwtMiddleware, cfg.CORSAllowedOrigins)
 	usersEmpty := func(ctx context.Context) (bool, error) {
 		var empty bool
 		err := pool.QueryRow(ctx, `SELECT NOT EXISTS (SELECT 1 FROM users)`).Scan(&empty)

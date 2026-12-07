@@ -1,6 +1,8 @@
 package realtime
 
 import (
+	"context"
+	"sync"
 	"testing"
 	"time"
 )
@@ -58,5 +60,39 @@ func TestHubReparteYDescartaLentos(t *testing.T) {
 	hub.Unregister(rapido)
 	if hub.Count() != 0 {
 		t.Errorf("conexiones = %d, quiero 0", hub.Count())
+	}
+}
+
+func TestSweepSoloRevisaConConexiones(t *testing.T) {
+	var mu sync.Mutex
+	calls := 0
+	connected := false
+	push := func(context.Context) error { mu.Lock(); calls++; mu.Unlock(); return nil }
+	hasClients := func() bool { mu.Lock(); defer mu.Unlock(); return connected }
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { Sweep(ctx, 5*time.Millisecond, hasClients, push); close(done) }()
+
+	time.Sleep(40 * time.Millisecond)
+	mu.Lock()
+	if calls != 0 {
+		t.Errorf("sin conexiones no debe revisar; revisó %d veces", calls)
+	}
+	connected = true
+	mu.Unlock()
+
+	time.Sleep(40 * time.Millisecond)
+	mu.Lock()
+	if calls == 0 {
+		t.Error("con conexiones debe revisar")
+	}
+	mu.Unlock()
+
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("Sweep no terminó al cancelar el contexto")
 	}
 }

@@ -1,6 +1,9 @@
 package infrastructure
 
 import (
+	"context"
+	"time"
+
 	"AlsaMedic-Api/src/features/notifications/application/dtos/response"
 	"AlsaMedic-Api/src/features/notifications/application/use-cases"
 	"AlsaMedic-Api/src/features/notifications/infrastructure/adapters"
@@ -14,7 +17,7 @@ import (
 
 // RegisterNotificationDependencies debe llamarse ANTES de registrar los demás módulos: instala en el
 // grupo el middleware que reparte las notificaciones en vivo, y Gin solo lo aplica a rutas posteriores.
-func RegisterNotificationDependencies(router *gin.RouterGroup, pool *pgxpool.Pool, jwtMiddleware gin.HandlerFunc, allowedOrigins []string) {
+func RegisterNotificationDependencies(ctx context.Context, router *gin.RouterGroup, pool *pgxpool.Pool, jwtMiddleware gin.HandlerFunc, allowedOrigins []string) {
 	repository := adapters.NewPostgreSQL(pool)
 	hub := realtime.NewHub()
 	tickets := realtime.NewTickets()
@@ -23,6 +26,7 @@ func RegisterNotificationDependencies(router *gin.RouterGroup, pool *pgxpool.Poo
 		hub.Broadcast(controllers.Message(notification))
 	})
 	router.Use(realtime.Dispatcher(push.Execute))
+	go realtime.Sweep(ctx, 3*time.Second, func() bool { return hub.Count() > 0 }, push.Execute)
 
 	routes.RegisterNotificationRoutes(
 		router,

@@ -38,3 +38,27 @@ func Dispatcher(push func(context.Context) error) gin.HandlerFunc {
 		}()
 	}
 }
+
+// Sweep revisa cada `interval` si hay notificaciones sin enviar, pero solo mientras haya alguien
+// conectado. Cubre las que no nacen de una petición a la API (por ejemplo, un INSERT directo en la base).
+// Se evita LISTEN/NOTIFY porque los pooler de conexiones (Supabase) no lo soportan.
+func Sweep(ctx context.Context, interval time.Duration, hasClients func() bool, push func(context.Context) error) {
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if !hasClients() {
+				continue
+			}
+			attempt, cancel := context.WithTimeout(ctx, 10*time.Second)
+			if err := push(attempt); err != nil {
+				log.Printf("notificaciones: no se pudo revisar pendientes: %v", err)
+			}
+			cancel()
+		}
+	}
+}
