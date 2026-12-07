@@ -21,6 +21,7 @@ import (
 	creditinfrastructure "AlsaMedic-Api/src/features/credits/infrastructure"
 	dashboardinfrastructure "AlsaMedic-Api/src/features/dashboard/infrastructure"
 	inventoryinfrastructure "AlsaMedic-Api/src/features/inventory/infrastructure"
+	notificationinfrastructure "AlsaMedic-Api/src/features/notifications/infrastructure"
 	peopleinfrastructure "AlsaMedic-Api/src/features/peoples/infrastructure"
 	projectinfrastructure "AlsaMedic-Api/src/features/projects/infrastructure"
 	purchaseinfrastructure "AlsaMedic-Api/src/features/purchases/infrastructure"
@@ -67,6 +68,8 @@ func main() {
 		AllowedOrigins: cfg.CORSAllowedOrigins,
 	})
 	jwtMiddleware := security.JWTMiddleware(jwtManager)
+	// Primero: instala el reparto en vivo para las rutas que se registren después.
+	notificationinfrastructure.RegisterNotificationDependencies(api, pool, jwtMiddleware, cfg.CORSAllowedOrigins)
 	usersEmpty := func(ctx context.Context) (bool, error) {
 		var empty bool
 		err := pool.QueryRow(ctx, `SELECT NOT EXISTS (SELECT 1 FROM users)`).Scan(&empty)
