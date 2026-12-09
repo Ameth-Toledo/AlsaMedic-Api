@@ -21,6 +21,7 @@ import (
 	creditinfrastructure "AlsaMedic-Api/src/features/credits/infrastructure"
 	dashboardinfrastructure "AlsaMedic-Api/src/features/dashboard/infrastructure"
 	inventoryinfrastructure "AlsaMedic-Api/src/features/inventory/infrastructure"
+	migrationinfrastructure "AlsaMedic-Api/src/features/migrations/infrastructure"
 	notificationinfrastructure "AlsaMedic-Api/src/features/notifications/infrastructure"
 	peopleinfrastructure "AlsaMedic-Api/src/features/peoples/infrastructure"
 	projectinfrastructure "AlsaMedic-Api/src/features/projects/infrastructure"
@@ -93,6 +94,10 @@ func main() {
 	reportsinfrastructure.RegisterReportsDependencies(api, pool, security.JWTMiddleware(jwtManager))
 	dashboardinfrastructure.RegisterDashboardDependencies(api, pool, security.JWTMiddleware(jwtManager))
 	supplierinfrastructure.RegisterSupplierDependencies(api, pool, security.JWTMiddleware(jwtManager))
+	// Puede borrar los datos del negocio (replace=true): se apaga con MIGRATIONS_ENABLED=false al terminar de migrar.
+	if cfg.MigrationsEnabled {
+		migrationinfrastructure.RegisterMigrationDependencies(api, pool, security.JWTMiddleware(jwtManager))
+	}
 
 	if cfg.DocsEnabled {
 		docs.Register(router, docs.Options{

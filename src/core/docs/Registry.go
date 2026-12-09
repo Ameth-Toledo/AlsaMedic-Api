@@ -7,6 +7,7 @@ import (
 	creditrequest "AlsaMedic-Api/src/features/credits/application/dtos/request"
 	dashboardrequest "AlsaMedic-Api/src/features/dashboard/application/dtos/request"
 	inventoryrequest "AlsaMedic-Api/src/features/inventory/application/dtos/request"
+	migrationrequest "AlsaMedic-Api/src/features/migrations/application/dtos/request"
 	peoplerequest "AlsaMedic-Api/src/features/peoples/application/dtos/request"
 	projectrequest "AlsaMedic-Api/src/features/projects/application/dtos/request"
 	purchaserequest "AlsaMedic-Api/src/features/purchases/application/dtos/request"
@@ -52,12 +53,13 @@ var bodies = map[string]any{
 
 // queries enlaza cada controlador con el DTO de sus parámetros de consulta.
 var queries = map[string]any{
-	"GetBank":          bankrequest.GetBankQuery{},
-	"GetDashboard":     dashboardrequest.GetDashboardQuery{},
-	"GetReports":       reportsrequest.GetReportsQuery{},
-	"GetTaxes":         taxesrequest.GetTaxesQuery{},
-	"ListPurchases":    purchaserequest.ListPurchasesQuery{},
-	"ListTransactions": transactionrequest.ListTransactionsQuery{},
+	"GetBank":            bankrequest.GetBankQuery{},
+	"ImportLegacyBackup": migrationrequest.ImportLegacyBackupQuery{},
+	"GetDashboard":       dashboardrequest.GetDashboardQuery{},
+	"GetReports":         reportsrequest.GetReportsQuery{},
+	"GetTaxes":           taxesrequest.GetTaxesQuery{},
+	"ListPurchases":      purchaserequest.ListPurchasesQuery{},
+	"ListTransactions":   transactionrequest.ListTransactionsQuery{},
 }
 
 // extraQueries son parámetros que el controlador lee a mano, fuera de un DTO.
@@ -67,6 +69,23 @@ var extraQueries = map[string][]any{
 		"description": "Solo los movimientos de este producto (UUID).",
 		"schema":      map[string]any{"type": "string", "format": "uuid"},
 	}},
+}
+
+// uploads enlaza cada controlador que recibe un archivo (multipart/form-data) con la descripción de su campo `file`.
+var uploads = map[string]string{
+	"ImportLegacyBackup": "Respaldo .json del sistema anterior (máximo 10 MB).",
+}
+
+// descriptions amplía el resumen de los controladores que necesitan explicarse.
+var descriptions = map[string]string{
+	"ImportLegacyBackup": "Sube el respaldo `.json` del sistema anterior. La API lo limpia (espacios, vacíos, correos y RFC, importes y fechas, " +
+		"referencias que existan), lo separa en clientes, proveedores, proyectos, inventario, cotizaciones, ventas con abonos, compras, " +
+		"créditos y libro de ingresos y egresos, y lo guarda en una sola transacción conservando ids y folios (VTA-0010, COT-01…). " +
+		"Si algo no cuadra, no se guarda nada y se devuelven los motivos.\n\n" +
+		"- `dry_run=true`: solo revisa el archivo y devuelve lo que se migraría.\n" +
+		"- `replace=true`: borra antes los datos del negocio que ya haya en la base (usuarios y personas no se tocan). " +
+		"Sin esto, una base con datos responde 409.\n\n" +
+		"Migrar dos veces el mismo respaldo da los mismos identificadores.",
 }
 
 // tags da nombre y descripción en español a cada grupo de rutas.
@@ -86,6 +105,7 @@ var tags = []struct{ Key, Name, Description string }{
 	{"supplier-payments", "Pagos a proveedores", "Eliminación de pagos a proveedores."},
 	{"credits", "Créditos", "Créditos recibidos, su tabla de pagos y abonos."},
 	{"settings", "Configuración", "Datos del negocio, moneda, tema y categorías."},
+	{"migrations", "Migraciones", "Carga del respaldo del sistema anterior: limpia, separa y guarda los datos en la base."},
 	{"bank", "Bancos", "Saldo y cifras bancarias calculadas."},
 	{"taxes", "Impuestos", "IVA y retenciones por periodo."},
 	{"reports", "Reportes", "Reportes calculados."},
@@ -125,7 +145,8 @@ var summaries = map[string]string{
 	"Login":     "Iniciar sesión", "Logout": "Cerrar sesión", "Me": "Obtener el usuario de la sesión",
 	"Register":   "Registrar un usuario",
 	"ListPeople": "Listar personas", "GetSupplierLedger": "Obtener el libro del proveedor",
-	"ConvertQuotation": "Convertir una cotización aceptada en venta",
-	"RegisterMovement": "Registrar un movimiento de inventario",
-	"ListMovements":    "Listar movimientos de inventario",
+	"ConvertQuotation":   "Convertir una cotización aceptada en venta",
+	"RegisterMovement":   "Registrar un movimiento de inventario",
+	"ListMovements":      "Listar movimientos de inventario",
+	"ImportLegacyBackup": "Migrar el respaldo del sistema anterior (.json)",
 }
