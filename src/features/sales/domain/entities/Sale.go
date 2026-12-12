@@ -30,7 +30,10 @@ type Payment struct {
 	Method    string
 	Reference *string
 	Note      *string
-	CreatedAt time.Time
+	// ProjectID y ProjectName son los del ingreso que el abono generó en el libro.
+	ProjectID   *string
+	ProjectName *string
+	CreatedAt   time.Time
 }
 
 type CreditNote struct {

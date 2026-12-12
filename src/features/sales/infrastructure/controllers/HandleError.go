@@ -15,6 +15,8 @@ func HandleError(ctx *gin.Context, err error) {
 	switch {
 	case errors.Is(err, domain.ErrSaleNotFound):
 		ctx.JSON(http.StatusNotFound, gin.H{"error": "venta no encontrada"})
+	case errors.Is(err, domain.ErrPaymentNotFound):
+		ctx.JSON(http.StatusNotFound, gin.H{"error": "abono no encontrado"})
 	case errors.Is(err, domain.ErrQuotationNotFound):
 		ctx.JSON(http.StatusNotFound, gin.H{"error": "cotización no encontrada"})
 	case errors.Is(err, domain.ErrAmountExceedsBalance):

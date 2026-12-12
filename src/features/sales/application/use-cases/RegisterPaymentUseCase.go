@@ -38,6 +38,7 @@ func (uc *RegisterPaymentUseCase) Execute(ctx context.Context, identifier string
 		Method:    req.Method,
 		Reference: cleanOptional(req.Reference),
 		Note:      cleanOptional(req.Note),
+		ProjectID: cleanOptional(req.ProjectID),
 	}
 
 	income, err := uc.repo.RegisterPayment(ctx, identifier, payment)

@@ -12,12 +12,13 @@ import (
 )
 
 type fakeRepository struct {
-	saved      *entities.Sale
-	payment    *entities.Payment
-	creditNote *entities.CreditNote
-	source     *entities.QuotationSource
-	updatedID  string
-	err        error
+	saved            *entities.Sale
+	payment          *entities.Payment
+	creditNote       *entities.CreditNote
+	source           *entities.QuotationSource
+	updatedID        string
+	updatedPaymentID string
+	err              error
 }
 
 func (f *fakeRepository) Save(_ context.Context, sale *entities.Sale) error {
@@ -48,6 +49,15 @@ func (f *fakeRepository) RegisterPayment(_ context.Context, _ string, payment *e
 	payment.SaleID = "sale-id"
 	f.payment = payment
 	return &entities.IncomeMovement{Number: 1, Code: "ABO-0001", Date: payment.Date, Amount: payment.Amount, Concept: "Abono VTA-0001"}, nil
+}
+
+func (f *fakeRepository) UpdatePayment(_ context.Context, _ string, paymentID string, payment *entities.Payment) error {
+	if f.err != nil {
+		return f.err
+	}
+	f.updatedPaymentID = paymentID
+	f.payment = payment
+	return nil
 }
 
 func (f *fakeRepository) RegisterCreditNote(_ context.Context, _ string, note *entities.CreditNote) error {
@@ -375,6 +385,72 @@ func TestUpdateSalePropagatesRepositoryRules(t *testing.T) {
 	for _, rule := range []error{domain.ErrTotalBelowApplied, domain.ErrInsufficientStock, domain.ErrSaleNotFound} {
 		if _, err := NewUpdateSaleUseCase(&fakeRepository{err: rule}).Execute(context.Background(), "VTA-0001", updatedSale()); !errors.Is(err, rule) {
 			t.Errorf("debe propagar %v, devolvió %v", rule, err)
+		}
+	}
+}
+
+func TestRegisterPaymentKeepsTheChosenProject(t *testing.T) {
+	repo := &fakeRepository{}
+	_, err := NewRegisterPaymentUseCase(repo).Execute(context.Background(), "VTA-0001", request.RegisterPaymentRequest{
+		Amount: 10, Date: "2026-12-02", Method: "Efectivo", ProjectID: ptr(" 6b1f1c1e-0000-4000-8000-000000000001 "),
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if repo.payment.ProjectID == nil || *repo.payment.ProjectID != "6b1f1c1e-0000-4000-8000-000000000001" {
+		t.Errorf("project = %v", repo.payment.ProjectID)
+	}
+}
+
+func TestUpdatePaymentReplacesTheData(t *testing.T) {
+	repo := &fakeRepository{}
+	result, err := NewUpdatePaymentUseCase(repo).Execute(context.Background(), "VTA-0001", "pay-1", request.UpdatePaymentRequest{
+		Amount: 120.5, Date: "2026-12-03", Method: "Tarjeta", Reference: ptr(" r-2 "), ProjectID: ptr(""),
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if repo.updatedPaymentID != "pay-1" || repo.payment.Amount != 120.5 || repo.payment.Method != "Tarjeta" || *repo.payment.Reference != "r-2" || repo.payment.ProjectID != nil {
+		t.Errorf("payment = %+v id=%s", repo.payment, repo.updatedPaymentID)
+	}
+	if result.Folio != "VTA-0001" {
+		t.Errorf("sale = %+v", result)
+	}
+}
+
+func TestUpdatePaymentValidatesLikeRegister(t *testing.T) {
+	valid := request.UpdatePaymentRequest{Amount: 10, Date: "2026-12-02", Method: "Efectivo"}
+	cases := []struct {
+		name   string
+		mutate func(*request.UpdatePaymentRequest)
+		want   error
+	}{
+		{"monto cero", func(r *request.UpdatePaymentRequest) { r.Amount = 0 }, ErrInvalidPaymentAmount},
+		{"monto negativo", func(r *request.UpdatePaymentRequest) { r.Amount = -5 }, ErrInvalidPaymentAmount},
+		{"método inválido", func(r *request.UpdatePaymentRequest) { r.Method = "Bitcoin" }, ErrInvalidPaymentMethod},
+		{"fecha inválida", func(r *request.UpdatePaymentRequest) { r.Date = "mañana" }, ErrInvalidDate},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			req := valid
+			c.mutate(&req)
+			repo := &fakeRepository{}
+			if _, err := NewUpdatePaymentUseCase(repo).Execute(context.Background(), "VTA-0001", "pay-1", req); !errors.Is(err, c.want) {
+				t.Errorf("err = %v, want %v", err, c.want)
+			}
+			if repo.payment != nil {
+				t.Error("no debía llegar al repositorio")
+			}
+		})
+	}
+}
+
+func TestUpdatePaymentPropagatesRepositoryRules(t *testing.T) {
+	for _, want := range []error{domain.ErrAmountExceedsBalance, domain.ErrPaymentNotFound, domain.ErrProjectNotFound} {
+		repo := &fakeRepository{err: want}
+		if _, err := NewUpdatePaymentUseCase(repo).Execute(context.Background(), "VTA-0001", "pay-1", request.UpdatePaymentRequest{Amount: 10, Date: "2026-12-02", Method: "Efectivo"}); !errors.Is(err, want) {
+			t.Errorf("err = %v, want %v", err, want)
 		}
 	}
 }

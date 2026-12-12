@@ -16,6 +16,10 @@ type ISalesRepository interface {
 	// RegisterPayment guarda el abono y su ingreso en el libro. Con la venta bloqueada,
 	// rechaza (ErrAmountExceedsBalance) un monto mayor al saldo pendiente.
 	RegisterPayment(ctx context.Context, identifier string, payment *entities.Payment) (*entities.IncomeMovement, error)
+	// UpdatePayment reemplaza fecha, monto, método, referencia, nota y proyecto de un abono y
+	// actualiza su ingreso en el libro. Con la venta bloqueada, el monto no puede dejar el total
+	// de la venta por debajo de lo abonado y acreditado (ErrAmountExceedsBalance).
+	UpdatePayment(ctx context.Context, identifier string, paymentID string, payment *entities.Payment) error
 	// RegisterCreditNote guarda la nota de crédito; rechaza un monto mayor al saldo pendiente.
 	RegisterCreditNote(ctx context.Context, identifier string, note *entities.CreditNote) error
 	// Update reemplaza fecha, cliente, proyecto, notas y conceptos de la venta. Conserva folio, abonos,

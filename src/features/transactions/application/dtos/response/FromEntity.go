@@ -6,20 +6,21 @@ const dateLayout = "2006-01-02"
 
 func FromEntity(transaction *entities.Transaction) TransactionResponse {
 	return TransactionResponse{
-		ID:        transaction.ID,
-		Number:    transaction.Number,
-		Folio:     transaction.Folio,
-		Date:      transaction.Date.Format(dateLayout),
-		Type:      transaction.Type,
-		Amount:    transaction.Amount,
-		Category:  transaction.Category,
-		Concept:   transaction.Concept,
-		Automatic: transaction.Automatic,
-		ProjectID: transaction.ProjectID,
-		Project:   transaction.ProjectName,
-		SaleFolio: transaction.SaleFolio,
-		CreatedAt: transaction.CreatedAt,
-		UpdatedAt: transaction.UpdatedAt,
+		ID:            transaction.ID,
+		Number:        transaction.Number,
+		Folio:         transaction.Folio,
+		Date:          transaction.Date.Format(dateLayout),
+		Type:          transaction.Type,
+		Amount:        transaction.Amount,
+		Category:      transaction.Category,
+		Concept:       transaction.Concept,
+		Automatic:     transaction.Automatic,
+		ProjectID:     transaction.ProjectID,
+		Project:       transaction.ProjectName,
+		SaleFolio:     transaction.SaleFolio,
+		SalePaymentID: transaction.SalePaymentID,
+		CreatedAt:     transaction.CreatedAt,
+		UpdatedAt:     transaction.UpdatedAt,
 	}
 }
 

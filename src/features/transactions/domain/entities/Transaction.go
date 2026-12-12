@@ -20,8 +20,10 @@ type Transaction struct {
 	ProjectID   *string
 	ProjectName *string
 	SaleFolio   *string
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+	// SalePaymentID es el abono de venta que originó el cobro; vacío en los demás movimientos.
+	SalePaymentID *string
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
 }
 
 type Category struct {
