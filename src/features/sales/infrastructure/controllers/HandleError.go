@@ -19,6 +19,8 @@ func HandleError(ctx *gin.Context, err error) {
 		ctx.JSON(http.StatusNotFound, gin.H{"error": "cotización no encontrada"})
 	case errors.Is(err, domain.ErrAmountExceedsBalance):
 		ctx.JSON(http.StatusConflict, gin.H{"error": "el monto no puede ser mayor al saldo pendiente"})
+	case errors.Is(err, domain.ErrTotalBelowApplied):
+		ctx.JSON(http.StatusConflict, gin.H{"error": "el total no puede ser menor a lo ya abonado y acreditado en la venta"})
 	case errors.Is(err, domain.ErrQuotationConverted):
 		ctx.JSON(http.StatusConflict, gin.H{"error": "la cotización ya se convirtió en venta"})
 	case errors.Is(err, domain.ErrQuotationNotAccepted):
