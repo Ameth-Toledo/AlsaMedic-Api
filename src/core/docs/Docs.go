@@ -135,6 +135,24 @@ func operation(route gin.RouteInfo, controller string) map[string]any {
 		operation["parameters"] = parameters
 	}
 
+	if text, ok := descriptions[controller]; ok {
+		operation["description"] = text
+	}
+	if field, ok := uploads[controller]; ok {
+		operation["requestBody"] = map[string]any{
+			"required": true,
+			"content": map[string]any{"multipart/form-data": map[string]any{
+				"schema": map[string]any{
+					"type":     "object",
+					"required": []string{"file"},
+					"properties": map[string]any{
+						"file": map[string]any{"type": "string", "format": "binary", "description": field},
+					},
+				},
+			}},
+		}
+	}
+
 	if body, ok := bodies[controller]; ok {
 		operation["requestBody"] = map[string]any{
 			"required": true,

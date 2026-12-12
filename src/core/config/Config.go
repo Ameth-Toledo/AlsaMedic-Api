@@ -20,6 +20,7 @@ type Config struct {
 	CookieSameSite     string
 	CookieDomain       string
 	DocsEnabled        bool
+	MigrationsEnabled  bool
 }
 
 func Load() (*Config, error) {
@@ -75,6 +76,7 @@ func Load() (*Config, error) {
 		CookieSameSite:     os.Getenv("AUTH_COOKIE_SAMESITE"),
 		CookieDomain:       strings.TrimSpace(os.Getenv("AUTH_COOKIE_DOMAIN")),
 		DocsEnabled:        !strings.EqualFold(os.Getenv("DOCS_ENABLED"), "false"),
+		MigrationsEnabled:  !strings.EqualFold(os.Getenv("MIGRATIONS_ENABLED"), "false"),
 	}, nil
 }
 

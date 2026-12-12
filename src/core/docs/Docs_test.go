@@ -26,6 +26,10 @@ type CreateSaleController struct{}
 
 func (CreateSaleController) Handle(ctx *gin.Context) { ctx.Status(http.StatusOK) }
 
+type ImportLegacyBackupController struct{}
+
+func (ImportLegacyBackupController) Handle(ctx *gin.Context) { ctx.Status(http.StatusOK) }
+
 type LoginController struct{}
 
 func (LoginController) Handle(ctx *gin.Context) { ctx.Status(http.StatusOK) }
@@ -37,6 +41,7 @@ func TestSpecBuiltFromRoutes(t *testing.T) {
 	api.POST("/clients", (&CreateClientController{}).Handle)
 	api.GET("/inventory/movements", (&ListMovementsController{}).Handle)
 	api.POST("/auth/login", (&LoginController{}).Handle)
+	api.POST("/migrations", (&ImportLegacyBackupController{}).Handle)
 	api.GET("/sales/:id", fakeController{}.Handle)
 	api.POST("/sales", (&CreateSaleController{}).Handle)
 	Register(router, Options{Title: "T", Version: "1"})
@@ -72,6 +77,19 @@ func TestSpecBuiltFromRoutes(t *testing.T) {
 	}
 	if _, ok := spec.Paths["/api/v1/inventory/movements"]["get"]["parameters"]; !ok {
 		t.Error("el filtro product_id de movimientos debe aparecer")
+	}
+
+	// La migración recibe un archivo: debe documentarse como multipart con el campo file y sus dos filtros.
+	migration := spec.Paths["/api/v1/migrations"]["post"]
+	upload := migration["requestBody"].(map[string]any)["content"].(map[string]any)["multipart/form-data"].(map[string]any)["schema"].(map[string]any)
+	if file := upload["properties"].(map[string]any)["file"].(map[string]any); file["format"] != "binary" {
+		t.Errorf("file debe ser binario; trae %v", file)
+	}
+	if params, _ := migration["parameters"].([]any); len(params) != 2 {
+		t.Errorf("la migración debe documentar dry_run y replace; trae %v", migration["parameters"])
+	}
+	if migration["summary"] != "Migrar el respaldo del sistema anterior (.json)" || migration["description"] == nil {
+		t.Errorf("resumen o descripción de la migración incorrectos: %v", migration["summary"])
 	}
 
 	// Los renglones anidados deben usar los nombres JSON (product_id), no los de Go (ProductID).
