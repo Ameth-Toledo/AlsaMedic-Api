@@ -204,6 +204,10 @@ func (p *PostgreSQL) RegisterPayment(ctx context.Context, identifier string, pay
 	}
 
 	// Cada abono genera su ingreso automático en el libro; el folio ABO- lo asigna la base de datos.
+	projectID := locked.projectID
+	if payment.ProjectID != nil {
+		projectID = payment.ProjectID
+	}
 	income := &entities.IncomeMovement{
 		Date:    payment.Date,
 		Amount:  payment.Amount,
@@ -213,7 +217,7 @@ func (p *PostgreSQL) RegisterPayment(ctx context.Context, identifier string, pay
 		INSERT INTO transactions (date, type, amount, category, concept, automatic, project_id, sale_payment_id)
 		VALUES ($1, 'Ingreso', $2, $3, $4, TRUE, $5::uuid, $6::uuid)
 		RETURNING id::text, number, code
-	`, income.Date, income.Amount, incomeCategory, income.Concept, locked.projectID, payment.ID).Scan(&income.ID, &income.Number, &income.Code)
+	`, income.Date, income.Amount, incomeCategory, income.Concept, projectID, payment.ID).Scan(&income.ID, &income.Number, &income.Code)
 	if err != nil {
 		return nil, mapWriteError(err)
 	}
@@ -223,6 +227,58 @@ func (p *PostgreSQL) RegisterPayment(ctx context.Context, identifier string, pay
 	}
 
 	return income, nil
+}
+
+func (p *PostgreSQL) UpdatePayment(ctx context.Context, identifier string, paymentID string, payment *entities.Payment) error {
+	tx, err := p.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	locked, err := lockSale(ctx, tx, identifier)
+	if err != nil {
+		return err
+	}
+
+	var current float64
+	err = tx.QueryRow(ctx, `SELECT amount::float8 FROM sale_payments WHERE id = $1::uuid AND sale_id = $2::uuid`, paymentID, locked.id).Scan(&current)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.ErrPaymentNotFound
+	}
+	if err != nil {
+		return mapPaymentID(err)
+	}
+
+	// El abono actual deja de contar: el nuevo monto compite por el mismo saldo.
+	if err := ensureWithinBalance(ctx, tx, locked.id, entities.RoundMoney(payment.Amount-current)); err != nil {
+		return err
+	}
+
+	if _, err := tx.Exec(ctx, `
+		UPDATE sale_payments SET date = $2, amount = $3, method = $4, reference = $5, note = $6
+		WHERE id = $1::uuid
+	`, paymentID, payment.Date, payment.Amount, payment.Method, payment.Reference, payment.Note); err != nil {
+		return mapWriteError(err)
+	}
+	if _, err := tx.Exec(ctx, `
+		UPDATE transactions SET date = $2, amount = $3, project_id = $4::uuid
+		WHERE sale_payment_id = $1::uuid
+	`, paymentID, payment.Date, payment.Amount, payment.ProjectID); err != nil {
+		return mapWriteError(err)
+	}
+
+	return tx.Commit(ctx)
+}
+
+// mapPaymentID traduce un id de abono mal formado a "no encontrado".
+func mapPaymentID(err error) error {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == invalidTextFormat {
+		return domain.ErrPaymentNotFound
+	}
+
+	return mapWriteError(err)
 }
 
 func (p *PostgreSQL) RegisterCreditNote(ctx context.Context, identifier string, note *entities.CreditNote) error {
@@ -252,6 +308,72 @@ func (p *PostgreSQL) RegisterCreditNote(ctx context.Context, identifier string, 
 	}
 
 	return tx.Commit(ctx)
+}
+
+func (p *PostgreSQL) Update(ctx context.Context, identifier string, sale *entities.Sale) error {
+	tx, err := p.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	locked, err := lockSale(ctx, tx, identifier)
+	if err != nil {
+		return err
+	}
+	sale.ID = locked.id
+
+	// El total nuevo debe cubrir lo ya abonado y acreditado; con la venta bloqueada nadie abona entre la revisión y el cambio.
+	var applied float64
+	if err := tx.QueryRow(ctx, `
+		SELECT COALESCE((SELECT SUM(amount) FROM sale_payments WHERE sale_id = $1::uuid), 0)
+			+ COALESCE((SELECT SUM(amount) FROM sale_credit_notes WHERE sale_id = $1::uuid), 0)
+	`, locked.id).Scan(&applied); err != nil {
+		return mapWriteError(err)
+	}
+	if sale.Total() < entities.RoundMoney(applied) {
+		return domain.ErrTotalBelowApplied
+	}
+
+	// Lo descontado antes vuelve a Inventario; lo nuevo se descuenta al final (si no alcanza, todo se revierte).
+	if err := restoreStock(ctx, tx, locked.id); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `
+		UPDATE sales SET date = $2, client_id = $3::uuid, project_id = $4::uuid, notes = $5 WHERE id = $1::uuid
+	`, locked.id, sale.Date, sale.ClientID, sale.ProjectID, sale.Notes); err != nil {
+		return mapWriteError(err)
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM sale_concepts WHERE sale_id = $1::uuid`, locked.id); err != nil {
+		return mapWriteError(err)
+	}
+	for position, concept := range sale.Concepts {
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO sale_concepts (sale_id, position, description, type, quantity, unit_price, product_id)
+			VALUES ($1::uuid, $2, $3, $4, $5, $6, $7::uuid)
+		`, locked.id, position, concept.Description, concept.Type, concept.Quantity, concept.UnitPrice, concept.ProductID); err != nil {
+			return mapWriteError(err)
+		}
+	}
+
+	// Los ingresos de los abonos siguen a la venta cuando esta cambia de proyecto, pero solo los
+	// que seguían el proyecto anterior: un abono asignado a otro proyecto a propósito se respeta.
+	if _, err := tx.Exec(ctx, `
+		UPDATE transactions SET project_id = $2::uuid
+		WHERE sale_payment_id IN (SELECT id FROM sale_payments WHERE sale_id = $1::uuid)
+		  AND project_id IS NOT DISTINCT FROM $3::uuid
+	`, locked.id, sale.ProjectID, locked.projectID); err != nil {
+		return mapWriteError(err)
+	}
+
+	if err := discountStock(ctx, tx, sale); err != nil {
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return err
+	}
+
+	return p.reload(ctx, sale)
 }
 
 func (p *PostgreSQL) Delete(ctx context.Context, identifier string) error {
@@ -518,17 +640,20 @@ func loadDetails(ctx context.Context, q querier, sales []*entities.Sale) error {
 	}
 
 	rows, err = q.Query(ctx, `
-		SELECT sale_id::text, id::text, date, amount::float8, method, reference, note, created_at
-		FROM sale_payments
-		WHERE sale_id = ANY($1::uuid[])
-		ORDER BY sale_id, date, created_at
+		SELECT sp.sale_id::text, sp.id::text, sp.date, sp.amount::float8, sp.method, sp.reference, sp.note,
+			t.project_id::text, pr.name, sp.created_at
+		FROM sale_payments sp
+		LEFT JOIN transactions t ON t.sale_payment_id = sp.id
+		LEFT JOIN projects pr ON pr.id = t.project_id
+		WHERE sp.sale_id = ANY($1::uuid[])
+		ORDER BY sp.sale_id, sp.date, sp.created_at
 	`, ids)
 	if err != nil {
 		return err
 	}
 	for rows.Next() {
 		var payment entities.Payment
-		if err := rows.Scan(&payment.SaleID, &payment.ID, &payment.Date, &payment.Amount, &payment.Method, &payment.Reference, &payment.Note, &payment.CreatedAt); err != nil {
+		if err := rows.Scan(&payment.SaleID, &payment.ID, &payment.Date, &payment.Amount, &payment.Method, &payment.Reference, &payment.Note, &payment.ProjectID, &payment.ProjectName, &payment.CreatedAt); err != nil {
 			rows.Close()
 			return err
 		}

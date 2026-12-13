@@ -65,6 +65,8 @@ func PaymentFromEntity(payment *entities.Payment) PaymentResponse {
 		Method:    payment.Method,
 		Reference: payment.Reference,
 		Note:      payment.Note,
+		ProjectID: payment.ProjectID,
+		Project:   payment.ProjectName,
 	}
 }
 

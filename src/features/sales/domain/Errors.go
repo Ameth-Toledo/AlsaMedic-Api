@@ -14,4 +14,6 @@ var (
 	ErrQuotationWithoutClient = errors.New("quotation has no registered client")
 	ErrValueOutOfRange        = errors.New("sale value out of range")
 	ErrInsufficientStock      = errors.New("insufficient stock for a sale product")
+	ErrPaymentNotFound        = errors.New("sale payment not found")
+	ErrTotalBelowApplied      = errors.New("sale total is below the payments and credit notes already applied")
 )

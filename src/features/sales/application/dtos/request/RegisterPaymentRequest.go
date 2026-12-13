@@ -6,4 +6,6 @@ type RegisterPaymentRequest struct {
 	Method    string  `json:"method"`
 	Reference *string `json:"reference"`
 	Note      *string `json:"note"`
+	// ProjectID asigna el ingreso del abono a un proyecto; sin él se usa el de la venta.
+	ProjectID *string `json:"project_id" binding:"omitempty,uuid"`
 }

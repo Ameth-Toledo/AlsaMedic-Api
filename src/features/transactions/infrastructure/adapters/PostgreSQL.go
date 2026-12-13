@@ -23,7 +23,7 @@ const (
 const selectTransaction = `
 	SELECT
 		id::text, number, folio, date, type, amount::float8, category, concept, automatic,
-		project_id::text, project_name, sale_folio, created_at, updated_at
+		project_id::text, project_name, sale_folio, sale_payment_id::text, created_at, updated_at
 	FROM transactions_ledger
 `
 
@@ -205,6 +205,7 @@ func scanTransaction(row pgx.Row) (*entities.Transaction, error) {
 		&transaction.ProjectID,
 		&transaction.ProjectName,
 		&transaction.SaleFolio,
+		&transaction.SalePaymentID,
 		&transaction.CreatedAt,
 		&transaction.UpdatedAt,
 	)
