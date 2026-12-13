@@ -17,6 +17,7 @@ func RegisterSaleRoutes(
 	updateSaleController *controllers.UpdateSaleController,
 	deleteSaleController *controllers.DeleteSaleController,
 	registerPaymentController *controllers.RegisterPaymentController,
+	updatePaymentController *controllers.UpdatePaymentController,
 	registerCreditNoteController *controllers.RegisterCreditNoteController,
 ) {
 	sales := router.Group("/sales", jwtMiddleware)
@@ -27,5 +28,6 @@ func RegisterSaleRoutes(
 	sales.PUT("/:id", updateSaleController.Handle)
 	sales.DELETE("/:id", deleteSaleController.Handle)
 	sales.POST("/:id/payments", registerPaymentController.Handle)
+	sales.PUT("/:id/payments/:paymentId", updatePaymentController.Handle)
 	sales.POST("/:id/credit-notes", registerCreditNoteController.Handle)
 }

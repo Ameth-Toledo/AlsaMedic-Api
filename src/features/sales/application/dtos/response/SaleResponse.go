@@ -17,6 +17,8 @@ type PaymentResponse struct {
 	Method    string  `json:"method"`
 	Reference *string `json:"reference,omitempty"`
 	Note      *string `json:"note,omitempty"`
+	ProjectID *string `json:"project_id,omitempty"`
+	Project   *string `json:"project,omitempty"`
 }
 
 type CreditNoteResponse struct {
