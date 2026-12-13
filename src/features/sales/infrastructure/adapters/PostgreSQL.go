@@ -254,6 +254,70 @@ func (p *PostgreSQL) RegisterCreditNote(ctx context.Context, identifier string, 
 	return tx.Commit(ctx)
 }
 
+func (p *PostgreSQL) Update(ctx context.Context, identifier string, sale *entities.Sale) error {
+	tx, err := p.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	locked, err := lockSale(ctx, tx, identifier)
+	if err != nil {
+		return err
+	}
+	sale.ID = locked.id
+
+	// El total nuevo debe cubrir lo ya abonado y acreditado; con la venta bloqueada nadie abona entre la revisión y el cambio.
+	var applied float64
+	if err := tx.QueryRow(ctx, `
+		SELECT COALESCE((SELECT SUM(amount) FROM sale_payments WHERE sale_id = $1::uuid), 0)
+			+ COALESCE((SELECT SUM(amount) FROM sale_credit_notes WHERE sale_id = $1::uuid), 0)
+	`, locked.id).Scan(&applied); err != nil {
+		return mapWriteError(err)
+	}
+	if sale.Total() < entities.RoundMoney(applied) {
+		return domain.ErrTotalBelowApplied
+	}
+
+	// Lo descontado antes vuelve a Inventario; lo nuevo se descuenta al final (si no alcanza, todo se revierte).
+	if err := restoreStock(ctx, tx, locked.id); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `
+		UPDATE sales SET date = $2, client_id = $3::uuid, project_id = $4::uuid, notes = $5 WHERE id = $1::uuid
+	`, locked.id, sale.Date, sale.ClientID, sale.ProjectID, sale.Notes); err != nil {
+		return mapWriteError(err)
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM sale_concepts WHERE sale_id = $1::uuid`, locked.id); err != nil {
+		return mapWriteError(err)
+	}
+	for position, concept := range sale.Concepts {
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO sale_concepts (sale_id, position, description, type, quantity, unit_price, product_id)
+			VALUES ($1::uuid, $2, $3, $4, $5, $6, $7::uuid)
+		`, locked.id, position, concept.Description, concept.Type, concept.Quantity, concept.UnitPrice, concept.ProductID); err != nil {
+			return mapWriteError(err)
+		}
+	}
+
+	// Los ingresos que generaron los abonos siguen el proyecto de la venta.
+	if _, err := tx.Exec(ctx, `
+		UPDATE transactions SET project_id = $2::uuid
+		WHERE sale_payment_id IN (SELECT id FROM sale_payments WHERE sale_id = $1::uuid)
+	`, locked.id, sale.ProjectID); err != nil {
+		return mapWriteError(err)
+	}
+
+	if err := discountStock(ctx, tx, sale); err != nil {
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return err
+	}
+
+	return p.reload(ctx, sale)
+}
+
 func (p *PostgreSQL) Delete(ctx context.Context, identifier string) error {
 	tx, err := p.pool.Begin(ctx)
 	if err != nil {

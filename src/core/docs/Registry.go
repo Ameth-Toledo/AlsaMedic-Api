@@ -43,6 +43,7 @@ var bodies = map[string]any{
 	"UpdateQuotation":         quotationrequest.UpdateQuotationRequest{},
 	"ConvertQuotation":        salerequest.ConvertQuotationRequest{},
 	"CreateSale":              salerequest.CreateSaleRequest{},
+	"UpdateSale":              salerequest.UpdateSaleRequest{},
 	"RegisterCreditNote":      salerequest.RegisterCreditNoteRequest{},
 	"RegisterPayment":         salerequest.RegisterPaymentRequest{},
 	"SaveSettings":            settingsrequest.SaveSettingsRequest{},

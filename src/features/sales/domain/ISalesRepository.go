@@ -18,6 +18,11 @@ type ISalesRepository interface {
 	RegisterPayment(ctx context.Context, identifier string, payment *entities.Payment) (*entities.IncomeMovement, error)
 	// RegisterCreditNote guarda la nota de crédito; rechaza un monto mayor al saldo pendiente.
 	RegisterCreditNote(ctx context.Context, identifier string, note *entities.CreditNote) error
+	// Update reemplaza fecha, cliente, proyecto, notas y conceptos de la venta. Conserva folio, abonos,
+	// notas de crédito y cotización de origen. Con la venta bloqueada, rechaza (ErrTotalBelowApplied) un
+	// total menor a lo ya abonado y acreditado; devuelve a Inventario lo descontado antes y descuenta
+	// lo nuevo (ErrInsufficientStock si no alcanza). Todo en una transacción.
+	Update(ctx context.Context, identifier string, sale *entities.Sale) error
 	// Delete elimina la venta con sus abonos y los ingresos que generaron; la cotización de
 	// origen, si hay, vuelve a Aceptada para poder convertirse de nuevo.
 	Delete(ctx context.Context, identifier string) error

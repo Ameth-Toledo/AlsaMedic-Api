@@ -16,6 +16,7 @@ func RegisterSaleDependencies(router *gin.RouterGroup, pool *pgxpool.Pool, jwtMi
 	convertQuotationUseCase := usecases.NewConvertQuotationUseCase(saleRepository)
 	listSalesUseCase := usecases.NewListSalesUseCase(saleRepository)
 	getSaleByIDUseCase := usecases.NewGetSaleByIDUseCase(saleRepository)
+	updateSaleUseCase := usecases.NewUpdateSaleUseCase(saleRepository)
 	deleteSaleUseCase := usecases.NewDeleteSaleUseCase(saleRepository)
 	registerPaymentUseCase := usecases.NewRegisterPaymentUseCase(saleRepository)
 	registerCreditNoteUseCase := usecases.NewRegisterCreditNoteUseCase(saleRepository)
@@ -27,6 +28,7 @@ func RegisterSaleDependencies(router *gin.RouterGroup, pool *pgxpool.Pool, jwtMi
 		controllers.NewConvertQuotationController(convertQuotationUseCase),
 		controllers.NewListSalesController(listSalesUseCase),
 		controllers.NewGetSaleByIDController(getSaleByIDUseCase),
+		controllers.NewUpdateSaleController(updateSaleUseCase),
 		controllers.NewDeleteSaleController(deleteSaleUseCase),
 		controllers.NewRegisterPaymentController(registerPaymentUseCase),
 		controllers.NewRegisterCreditNoteController(registerCreditNoteUseCase),

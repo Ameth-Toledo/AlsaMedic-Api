@@ -16,6 +16,7 @@ type fakeRepository struct {
 	payment    *entities.Payment
 	creditNote *entities.CreditNote
 	source     *entities.QuotationSource
+	updatedID  string
 	err        error
 }
 
@@ -55,6 +56,17 @@ func (f *fakeRepository) RegisterCreditNote(_ context.Context, _ string, note *e
 	}
 	note.SaleID = "sale-id"
 	f.creditNote = note
+	return nil
+}
+
+func (f *fakeRepository) Update(_ context.Context, identifier string, sale *entities.Sale) error {
+	if f.err != nil {
+		return f.err
+	}
+	f.updatedID = identifier
+	sale.ID = "sale-id"
+	sale.Folio = "VTA-0001"
+	f.saved = sale
 	return nil
 }
 
@@ -303,5 +315,66 @@ func TestConvertQuotationInvalidDate(t *testing.T) {
 	_, err := NewConvertQuotationUseCase(repo).Execute(context.Background(), request.ConvertQuotationRequest{QuotationID: "cot-id", Date: ptr("5/12/2026")})
 	if !errors.Is(err, ErrInvalidDate) {
 		t.Errorf("err = %v, want ErrInvalidDate", err)
+	}
+}
+
+func updatedSale() request.UpdateSaleRequest {
+	return request.UpdateSaleRequest{
+		ClientID: "5c1c1e0e-7e0b-4a3e-8c0c-1f1e0a1b2c3d",
+		Date:     "2026-12-05",
+		Notes:    ptr("  ajuste de precio  "),
+		Concepts: []request.SaleConceptRequest{
+			{Description: " Guantes ", Type: "Producto", Quantity: 3, UnitPrice: ptr(60.505)},
+		},
+	}
+}
+
+func TestUpdateSaleReplacesTheEditableData(t *testing.T) {
+	repo := &fakeRepository{}
+	result, err := NewUpdateSaleUseCase(repo).Execute(context.Background(), "VTA-0001", updatedSale())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if repo.updatedID != "VTA-0001" || repo.saved.Date.Format("2006-01-02") != "2026-12-05" {
+		t.Errorf("no se guardó la venta indicada: %q %v", repo.updatedID, repo.saved.Date)
+	}
+	concept := repo.saved.Concepts[0]
+	if concept.Description != "Guantes" || concept.UnitPrice != 60.51 || concept.Quantity != 3 {
+		t.Errorf("el concepto debe limpiarse y redondearse: %+v", concept)
+	}
+	if repo.saved.Notes == nil || *repo.saved.Notes != "ajuste de precio" || result.Folio != "VTA-0001" {
+		t.Errorf("notas o respuesta incorrectas: %v %+v", repo.saved.Notes, result)
+	}
+}
+
+func TestUpdateSaleValidatesLikeCreate(t *testing.T) {
+	cases := map[string]struct {
+		mutate func(*request.UpdateSaleRequest)
+		want   error
+	}{
+		"sin cliente":    {func(r *request.UpdateSaleRequest) { r.ClientID = " " }, ErrClientRequired},
+		"fecha inválida": {func(r *request.UpdateSaleRequest) { r.Date = "05/12/2026" }, ErrInvalidDate},
+		"sin conceptos":  {func(r *request.UpdateSaleRequest) { r.Concepts = nil }, ErrConceptsRequired},
+		"precio negativo": {func(r *request.UpdateSaleRequest) {
+			r.Concepts[0].UnitPrice = ptr(-1.0)
+		}, ErrConceptPrice},
+	}
+
+	for name, testCase := range cases {
+		req := updatedSale()
+		testCase.mutate(&req)
+		repo := &fakeRepository{}
+		if _, err := NewUpdateSaleUseCase(repo).Execute(context.Background(), "VTA-0001", req); !errors.Is(err, testCase.want) || repo.saved != nil {
+			t.Errorf("%s: err=%v guardado=%v", name, err, repo.saved)
+		}
+	}
+}
+
+func TestUpdateSalePropagatesRepositoryRules(t *testing.T) {
+	for _, rule := range []error{domain.ErrTotalBelowApplied, domain.ErrInsufficientStock, domain.ErrSaleNotFound} {
+		if _, err := NewUpdateSaleUseCase(&fakeRepository{err: rule}).Execute(context.Background(), "VTA-0001", updatedSale()); !errors.Is(err, rule) {
+			t.Errorf("debe propagar %v, devolvió %v", rule, err)
+		}
 	}
 }
