@@ -16,11 +16,13 @@ func RegisterAuthDependencies(router *gin.RouterGroup, pool *pgxpool.Pool, jwtMa
 	registerUseCase := usecases.NewRegisterUseCase(userRepository)
 	loginUseCase := usecases.NewLoginUseCase(userRepository, jwtManager)
 	getMeUseCase := usecases.NewGetMeUseCase(userRepository)
+	changePasswordUseCase := usecases.NewChangePasswordUseCase(userRepository)
 
 	registerController := controllers.NewRegisterController(registerUseCase)
 	loginController := controllers.NewLoginController(loginUseCase, jwtManager)
 	logoutController := controllers.NewLogoutController(jwtManager)
 	meController := controllers.NewMeController(getMeUseCase)
+	changePasswordController := controllers.NewChangePasswordController(changePasswordUseCase)
 
 	routes.RegisterAuthRoutes(
 		router,
@@ -28,6 +30,7 @@ func RegisterAuthDependencies(router *gin.RouterGroup, pool *pgxpool.Pool, jwtMa
 		loginController,
 		logoutController,
 		meController,
+		changePasswordController,
 		security.JWTMiddleware(jwtManager),
 		registerGuard,
 	)
