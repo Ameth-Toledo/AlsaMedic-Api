@@ -24,6 +24,7 @@ import (
 var bodies = map[string]any{
 	"Login":                   authrequest.LoginRequest{},
 	"Register":                authrequest.RegisterRequest{},
+	"ChangePassword":          authrequest.ChangePasswordRequest{},
 	"CreateClient":            clientrequest.CreateClientRequest{},
 	"UpdateClient":            clientrequest.UpdateClientRequest{},
 	"CreateCredit":            creditrequest.CreateCreditRequest{},
@@ -140,6 +141,7 @@ var nouns = map[string]string{
 
 // summaries cubre los controladores cuyo nombre no se traduce con verbo + sustantivo.
 var summaries = map[string]string{
+	"ChangePassword":    "Cambiar la contraseña del usuario de la sesión",
 	"ListNotifications": "Listar notificaciones (?unread=true&limit=N)", "MarkNotificationRead": "Marcar una notificación como leída",
 	"MarkAllNotificationsRead": "Marcar todas como leídas", "IssueTicket": "Pedir un ticket para el websocket (válido 30 s, un solo uso)",
 	"WebSocket": "Abrir el websocket de notificaciones (requiere ?ticket=)",
