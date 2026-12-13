@@ -12,6 +12,7 @@ func RegisterAuthRoutes(
 	loginController *controllers.LoginController,
 	logoutController *controllers.LogoutController,
 	meController *controllers.MeController,
+	changePasswordController *controllers.ChangePasswordController,
 	jwtMiddleware gin.HandlerFunc,
 	registerGuard gin.HandlerFunc,
 ) {
@@ -21,4 +22,5 @@ func RegisterAuthRoutes(
 	auth.POST("/login", loginController.Handle)
 	auth.POST("/logout", logoutController.Handle)
 	auth.GET("/me", jwtMiddleware, meController.Handle)
+	auth.POST("/change-password", jwtMiddleware, changePasswordController.Handle)
 }
