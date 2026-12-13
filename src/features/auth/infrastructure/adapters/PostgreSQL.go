@@ -114,3 +114,15 @@ func (p *PostgreSQL) FindByID(ctx context.Context, id string) (*entities.User, e
 
 	return &user, nil
 }
+
+func (p *PostgreSQL) UpdatePassword(ctx context.Context, id, passwordHash string) error {
+	tag, err := p.pool.Exec(ctx, `UPDATE users SET password = $2, updated_at = now() WHERE id = $1::uuid`, id, passwordHash)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return domain.ErrUserNotFound
+	}
+
+	return nil
+}
